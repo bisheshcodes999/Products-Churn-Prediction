@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Churn Prediction — Customer Calls Logs</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f4f5f7;
+        color: #1a1a2e;
+        min-height: 100vh;
+        padding: 2rem 1rem;
+      }
+
+      .page-header {
+        max-width: 900px;
+        margin: 0 auto 2rem;
+      }
+      .page-header h1 {
+        font-size: 1.6rem;
+        font-weight: 600;
+        color: #1a1a2e;
+      }
+      .page-header p {
+        color: #6b7280;
+        font-size: 0.9rem;
+        margin-top: 4px;
+      }
+
+      .card {
+        background: #fff;
+        border-radius: 12px;
+        border: 1px solid #e5e7eb;
+        padding: 1.5rem;
+        max-width: 900px;
+        margin: 0 auto 1.5rem;
+      }
+
+      .card-title {
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #374151;
+        margin-bottom: 1.2rem;
+        padding-bottom: 0.6rem;
+        border-bottom: 1px solid #f3f4f6;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 1rem;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      label {
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+
+      input,
+      select {
+        padding: 8px 10px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        font-size: 0.9rem;
+        color: #1a1a2e;
+        background: #fff;
+        transition: border-color 0.15s;
+        width: 100%;
+      }
+      input:focus,
+      select:focus {
+        outline: none;
+        border-color: #3b82f6;
+      }
+
+      .hint {
+        font-size: 0.7rem;
+        color: #9ca3af;
+        margin-top: 2px;
+      }
+
+      .btn-predict {
+        display: block;
+        width: 100%;
+        max-width: 900px;
+        margin: 0 auto 1.5rem;
+        padding: 13px;
+        background: #1d4ed8;
+        color: #fff;
+        border: none;
+        border-radius: 10px;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition:
+          background 0.15s,
+          transform 0.1s;
+      }
+      .btn-predict:hover {
+        background: #1e40af;
+      }
+      .btn-predict:active {
+        transform: scale(0.99);
+      }
+      .btn-predict:disabled {
+        background: #93c5fd;
+        cursor: not-allowed;
+      }
+
+      /* Result card */
+      #result-card {
+        display: none;
+        max-width: 900px;
+        margin: 0 auto 2rem;
+        border-radius: 12px;
+        border: 1px solid #e5e7eb;
+        overflow: hidden;
+      }
+
+      .result-header {
+        padding: 1.2rem 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+
+      .risk-badge {
+        padding: 4px 14px;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+      .risk-Low {
+        background: #d1fae5;
+        color: #065f46;
+      }
+      .risk-Medium {
+        background: #fef3c7;
+        color: #92400e;
+      }
+      .risk-High {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      .risk-Critical {
+        background: #7f1d1d;
+        color: #fca5a5;
+      }
+
+      .result-header-Low {
+        background: #f0fdf4;
+      }
+      .result-header-Medium {
+        background: #fffbeb;
+      }
+      .result-header-High {
+        background: #fff1f2;
+      }
+      .result-header-Critical {
+        background: #3f0808;
+      }
+
+      .result-title {
+        font-size: 1.1rem;
+        font-weight: 600;
+      }
+      .result-title-Low {
+        color: #065f46;
+      }
+      .result-title-Medium {
+        color: #92400e;
+      }
+      .result-title-High {
+        color: #b91c1c;
+      }
+      .result-title-Critical {
+        color: #fca5a5;
+      }
+
+      .result-body {
+        padding: 1.2rem 1.5rem;
+        background: #fff;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.2rem;
+      }
+
+      .result-stat {
+      }
+      .result-stat-label {
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: #9ca3af;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        margin-bottom: 3px;
+      }
+      .result-stat-value {
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: #111827;
+      }
+
+      .prob-bar-wrap {
+        height: 8px;
+        background: #f3f4f6;
+        border-radius: 4px;
+        margin-top: 6px;
+        overflow: hidden;
+      }
+      .prob-bar-fill {
+        height: 100%;
+        border-radius: 4px;
+        transition: width 0.6s ease;
+      }
+
+      .interpretation {
+        grid-column: 1 / -1;
+        background: #f9fafb;
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 0.88rem;
+        color: #374151;
+        border-left: 3px solid #3b82f6;
+      }
+
+      .signals-grid {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.75rem;
+      }
+      .signal-box {
+        background: #f9fafb;
+        border-radius: 8px;
+        padding: 10px 12px;
+        text-align: center;
+      }
+      .signal-box .s-label {
+        font-size: 0.7rem;
+        color: #9ca3af;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        margin-bottom: 4px;
+      }
+      .signal-box .s-value {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: #111827;
+      }
+
+      .error-box {
+        background: #fff1f2;
+        border: 1px solid #fecaca;
+        border-radius: 10px;
+        padding: 1rem 1.2rem;
+        color: #b91c1c;
+        font-size: 0.9rem;
+        max-width: 900px;
+        margin: 0 auto 1.5rem;
+        display: none;
+      }
+
+      .loading {
+        opacity: 0.5;
+      }
+
+      @media (max-width: 600px) {
+        .signals-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .result-body {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page-header">
+      <h1>Customer Churn Prediction</h1>
+      <p>
+        AG Customer Call Logs &nbsp;·&nbsp; Phase 3 — Local Deployment
+        &nbsp;·&nbsp; Powered by FastAPI
+      </p>
+    </div>
+
+    <!-- SECTION A: Product Info -->
+    <div class="card">
+      <div class="card-title">Product Information</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Product ID</label>
+          <input
+            type="text"
+            id="product_id"
+            value="240"
+            placeholder="e.g. 240"
+          />
+        </div>
+        <div class="field">
+          <label>Top Department</label>
+          <select id="top_department">
+            <option>Support</option>
+            <option>Sales - Loksewa</option>
+            <option>SEE - Team Pratibha</option>
+            <option>SEE - Team Smriti</option>
+            <option>SEE - Team Poshan</option>
+            <option>SEE - Team Samyata</option>
+            <option>Science</option>
+            <option>SCU - Loksewa</option>
+            <option>Language Sikau</option>
+            <option>Ag Books - Sales</option>
+            <option>Unknown</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Top Form Category</label>
+          <select id="top_form_cat">
+            <option>Other</option>
+            <option>SEE</option>
+            <option>Loksewa</option>
+            <option>Operational</option>
+            <option>Student care unit(SCU)</option>
+            <option>Science</option>
+            <option>User difficulty</option>
+            <option>Presales</option>
+            <option>AG Books</option>
+            <option>Content Related</option>
+            <option>Technical Issue</option>
+            <option>Management</option>
+            <option>Language Sikau</option>
+            <option>Language</option>
+            <option>No Course Enrollment</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION B: Volume -->
+    <div class="card">
+      <div class="card-title">Call Volume Features</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Total Calls</label>
+          <input type="number" id="total_calls" value="500" />
+          <span class="hint">All calls in the month</span>
+        </div>
+        <div class="field">
+          <label>Incoming Calls</label>
+          <input type="number" id="incoming_calls" value="150" />
+          <span class="hint">Customer-initiated</span>
+        </div>
+        <div class="field">
+          <label>Outgoing Calls</label>
+          <input type="number" id="outgoing_calls" value="350" />
+          <span class="hint">Agent-initiated</span>
+        </div>
+        <div class="field">
+          <label>Incoming % (0–1)</label>
+          <input
+            type="number"
+            id="incoming_pct"
+            value="0.30"
+            step="0.01"
+            min="0"
+            max="1"
+          />
+          <span class="hint">e.g. 0.30 = 30%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION C: Weekly -->
+    <div class="card">
+      <div class="card-title">Weekly Call Breakdown</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Week 1 (Dec 16–22)</label>
+          <input type="number" id="week1_calls" value="130" />
+        </div>
+        <div class="field">
+          <label>Week 2 (Dec 23–29)</label>
+          <input type="number" id="week2_calls" value="120" />
+        </div>
+        <div class="field">
+          <label>Week 3 (Dec 30–Jan 5)</label>
+          <input type="number" id="week3_calls" value="110" />
+        </div>
+        <div class="field">
+          <label>Week 4 (Jan 6–14)</label>
+          <input type="number" id="week4_calls" value="5" />
+          <span class="hint">Key churn signal</span>
+        </div>
+        <div class="field">
+          <label>First Half (Dec 16–31)</label>
+          <input type="number" id="first_half_calls" value="280" />
+        </div>
+        <div class="field">
+          <label>Second Half (Jan 1–14)</label>
+          <input type="number" id="second_half_calls" value="90" />
+        </div>
+        <div class="field">
+          <label>Half Period Change %</label>
+          <input type="number" id="half_period_change_pct" value="-68" />
+          <span class="hint">Negative = drop</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION D: Recency & Quality -->
+    <div class="card">
+      <div class="card-title">Recency & Engagement Quality</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Days Since Last Call</label>
+          <input type="number" id="days_since_last_call" value="12" />
+          <span class="hint">From Jan 14</span>
+        </div>
+        <div class="field">
+          <label>Active Day Span</label>
+          <input type="number" id="active_day_span" value="28" />
+          <span class="hint">First to last call</span>
+        </div>
+        <div class="field">
+          <label>Unique Call Days</label>
+          <input type="number" id="unique_call_days" value="25" />
+        </div>
+        <div class="field">
+          <label>Unique Agents</label>
+          <input type="number" id="unique_agents" value="8" />
+        </div>
+        <div class="field">
+          <label>Unique Form Categories</label>
+          <input type="number" id="unique_form_cats" value="4" />
+        </div>
+        <div class="field">
+          <label>Unlogged Calls</label>
+          <input type="number" id="unlogged_calls" value="10" />
+        </div>
+        <div class="field">
+          <label>Unlogged % (0–1)</label>
+          <input type="number" id="unlogged_pct" value="0.02" step="0.01" />
+        </div>
+        <div class="field">
+          <label>Tech Issue Calls</label>
+          <input type="number" id="tech_issue_calls" value="20" />
+        </div>
+        <div class="field">
+          <label>Tech Issue % (0–1)</label>
+          <input type="number" id="tech_issue_pct" value="0.04" step="0.01" />
+        </div>
+        <div class="field">
+          <label>Open Tickets</label>
+          <input type="number" id="open_tickets" value="2" />
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-predict" id="btn" onclick="predict()">
+      Predict Churn
+    </button>
+
+    <div class="error-box" id="error-box"></div>
+
+    <!-- Result -->
+    <div id="result-card">
+      <div class="result-header" id="result-header">
+        <span class="risk-badge" id="risk-badge"></span>
+        <span class="result-title" id="result-title"></span>
+      </div>
+      <div class="result-body">
+        <div class="result-stat">
+          <div class="result-stat-label">Churn probability</div>
+          <div class="result-stat-value" id="prob-value"></div>
+          <div class="prob-bar-wrap">
+            <div class="prob-bar-fill" id="prob-bar"></div>
+          </div>
+        </div>
+        <div class="result-stat">
+          <div class="result-stat-label">Prediction</div>
+          <div class="result-stat-value" id="pred-value"></div>
+        </div>
+        <div class="interpretation" id="interpretation"></div>
+        <div class="signals-grid">
+          <div class="signal-box">
+            <div class="s-label">Week 4 calls</div>
+            <div class="s-value" id="s-w4"></div>
+          </div>
+          <div class="signal-box">
+            <div class="s-label">Days since last</div>
+            <div class="s-value" id="s-days"></div>
+          </div>
+          <div class="signal-box">
+            <div class="s-label">Volume change</div>
+            <div class="s-value" id="s-change"></div>
+          </div>
+          <div class="signal-box">
+            <div class="s-label">Incoming %</div>
+            <div class="s-value" id="s-inc"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      function getNum(id) {
+        return Number($(id).value);
+      }
+      function getStr(id) {
+        return $(id).value.trim();
+      }
+      function getFloat(id) {
+        return parseFloat($(id).value);
+      }
+
+      async function predict() {
+        const btn = $("btn");
+        const errBox = $("error-box");
+        errBox.style.display = "none";
+        $("result-card").style.display = "none";
+        btn.disabled = true;
+        btn.textContent = "Predicting...";
+
+        const payload = {
+          product_id: getStr("product_id"),
+          total_calls: getNum("total_calls"),
+          incoming_calls: getNum("incoming_calls"),
+          outgoing_calls: getNum("outgoing_calls"),
+          incoming_pct: getFloat("incoming_pct"),
+          week1_calls: getNum("week1_calls"),
+          week2_calls: getNum("week2_calls"),
+          week3_calls: getNum("week3_calls"),
+          week4_calls: getNum("week4_calls"),
+          first_half_calls: getNum("first_half_calls"),
+          second_half_calls: getNum("second_half_calls"),
+          half_period_change_pct: getFloat("half_period_change_pct"),
+          days_since_last_call: getNum("days_since_last_call"),
+          active_day_span: getNum("active_day_span"),
+          unlogged_calls: getNum("unlogged_calls"),
+          unlogged_pct: getFloat("unlogged_pct"),
+          unique_agents: getNum("unique_agents"),
+          unique_form_cats: getNum("unique_form_cats"),
+          unique_call_days: getNum("unique_call_days"),
+          tech_issue_calls: getNum("tech_issue_calls"),
+          tech_issue_pct: getFloat("tech_issue_pct"),
+          open_tickets: getNum("open_tickets"),
+          top_department: getStr("top_department"),
+          top_form_cat: getStr("top_form_cat"),
+        };
+
+        try {
+          const res = await fetch("/predict", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+          if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.detail || "Server error");
+          }
+
+          const data = await res.json();
+          renderResult(data);
+        } catch (e) {
+          errBox.textContent = "Error: " + e.message;
+          errBox.style.display = "block";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Predict Churn";
+        }
+      }
+
+      function renderResult(d) {
+        const risk = d.risk_level;
+        const prob = Math.round(d.churn_probability * 100);
+        const card = $("result-card");
+        const hdr = $("result-header");
+
+        hdr.className = `result-header result-header-${risk}`;
+        $("risk-badge").className = `risk-badge risk-${risk}`;
+        $("risk-badge").textContent = risk + " Risk";
+        $("result-title").className = `result-title result-title-${risk}`;
+        $("result-title").textContent = `Product ${d.product_id}`;
+
+        $("prob-value").textContent = prob + "%";
+        $("prob-bar").style.width = prob + "%";
+        $("prob-bar").style.background =
+          risk === "Low"
+            ? "#10b981"
+            : risk === "Medium"
+              ? "#f59e0b"
+              : risk === "High"
+                ? "#ef4444"
+                : "#7f1d1d";
+
+        $("pred-value").textContent = d.churned === 1 ? "Churned" : "Retained";
+        $("interpretation").textContent = d.interpretation;
+
+        $("s-w4").textContent = d.key_signals.week4_calls;
+        $("s-days").textContent = d.key_signals.days_since_last_call + "d";
+        $("s-change").textContent = d.key_signals.half_period_change_pct + "%";
+        $("s-inc").textContent =
+          Math.round(d.key_signals.incoming_pct * 100) + "%";
+
+        card.style.display = "block";
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    </script>
+  </body>
+</html>
